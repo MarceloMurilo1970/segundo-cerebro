@@ -1,33 +1,31 @@
 import { NextResponse } from "next/server";
 import { verificarCredenciais } from "@/auth/login";
 import { novaSessao, marcarAcesso } from "@/auth/sessao";
+import { baseExterna } from "@/app/api/_base-url";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Login via form POST. Cria a sessão e seta o cookie NA MESMA resposta do
- * redirect (303 → /admin). Fazer isso numa route handler — e não num Server
- * Action com redirect() — garante que o Set-Cookie acompanhe o redirect de
- * forma confiável atrás do proxy (Traefik/HTTPS).
+ * redirect (303 → /admin), garantindo que o Set-Cookie acompanhe o redirect
+ * atrás do proxy (Traefik/HTTPS). Redireciona para a base externa correta.
  */
 export async function POST(request: Request) {
   const form = await request.formData();
   const email = String(form.get("email") ?? "").trim();
   const senha = String(form.get("senha") ?? "");
 
-  const origem = new URL(request.url);
+  const base = baseExterna(request);
   const resultado = await verificarCredenciais(email, senha);
 
   if (!resultado.ok) {
-    const url = new URL("/login", origem);
-    url.searchParams.set("erro", resultado.motivo);
-    return NextResponse.redirect(url, { status: 303 });
+    return NextResponse.redirect(
+      `${base}/login?erro=${encodeURIComponent(resultado.motivo)}`,
+      { status: 303 },
+    );
   }
 
-  // Detecta HTTPS real atrás do proxy para marcar o cookie como secure.
-  const proto =
-    request.headers.get("x-forwarded-proto") ?? origem.protocol.replace(":", "");
-  const secure = proto === "https" || process.env.NODE_ENV === "production";
+  const secure = base.startsWith("https://") || process.env.NODE_ENV === "production";
 
   const cookie = await novaSessao(resultado.usuarioId, {
     userAgent: request.headers.get("user-agent") ?? undefined,
@@ -36,9 +34,7 @@ export async function POST(request: Request) {
   });
   await marcarAcesso(resultado.usuarioId);
 
-  const resp = NextResponse.redirect(new URL("/admin", origem), {
-    status: 303,
-  });
+  const resp = NextResponse.redirect(`${base}/admin`, { status: 303 });
   resp.cookies.set(cookie.nome, cookie.valor, {
     ...cookie.opcoes,
     expires: cookie.expiraEm,

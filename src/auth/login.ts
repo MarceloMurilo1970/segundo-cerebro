@@ -1,19 +1,20 @@
 import { buscarUsuarioPorEmail } from "./usuarios-repo";
 import { conferirSenha } from "./senha";
-import { criarSessao, marcarAcesso } from "./sessao";
 
 export type ResultadoLogin =
-  | { ok: true }
+  | { ok: true; usuarioId: string }
   | { ok: false; motivo: "credenciais" | "suspenso" | "precisa_definir_senha" };
 
 /**
- * Autentica por e-mail + senha. Mensagens de falha genéricas para não revelar
- * se o e-mail existe (evita enumeração de usuários).
+ * Verifica e-mail + senha. NÃO cria sessão nem seta cookie — devolve o usuarioId
+ * em caso de sucesso, para que quem chama crie a sessão no contexto certo
+ * (route handler, garantindo que o Set-Cookie acompanhe o redirect).
+ *
+ * Mensagens de falha genéricas para não revelar se o e-mail existe.
  */
-export async function autenticar(
+export async function verificarCredenciais(
   email: string,
   senha: string,
-  meta?: { userAgent?: string; ip?: string },
 ): Promise<ResultadoLogin> {
   const usuario = await buscarUsuarioPorEmail(email);
 
@@ -36,7 +37,5 @@ export async function autenticar(
     return { ok: false, motivo: "credenciais" };
   }
 
-  await criarSessao(usuario.id, meta);
-  await marcarAcesso(usuario.id);
-  return { ok: true };
+  return { ok: true, usuarioId: usuario.id };
 }

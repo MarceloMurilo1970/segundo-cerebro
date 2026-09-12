@@ -5,7 +5,7 @@ import { gerarToken, hashToken } from "./token";
 import { buscarUsuarioComPapeis, registrarAcesso } from "./usuarios-repo";
 import type { UsuarioComPapeis } from "./tipos";
 
-const COOKIE = "sc_sessao";
+export const COOKIE_SESSAO = "sc_sessao";
 const DURACAO_DIAS = 30;
 const RENOVA_APOS_MS = 60 * 60 * 1000; // renova ultimo_uso a cada 1h de uso
 
@@ -14,14 +14,31 @@ export interface Sessao {
   usuario: UsuarioComPapeis;
 }
 
+export interface CookieSessao {
+  nome: string;
+  valor: string;
+  expiraEm: Date;
+  opcoes: {
+    httpOnly: true;
+    secure: boolean;
+    sameSite: "lax";
+    path: "/";
+  };
+}
+
 /**
- * Cria uma sessão: gera token em claro (vai só pro cookie), persiste apenas o
- * SHA-256. Renovação silenciosa move a expiração adiante a cada uso.
+ * Persiste uma nova sessão no banco (só o SHA-256 do token) e devolve os dados
+ * do cookie a ser setado. NÃO seta o cookie — quem chama decide onde
+ * (cookies() em páginas, ou no NextResponse numa route handler).
+ *
+ * Importante: `secure` é derivado do protocolo efetivo (via X-Forwarded-Proto
+ * atrás do Traefik) OU de NODE_ENV=production. Assim o cookie funciona tanto em
+ * HTTPS de produção quanto em HTTP local, sem ser descartado pelo navegador.
  */
-export async function criarSessao(
+export async function novaSessao(
   usuarioId: string,
-  meta?: { userAgent?: string; ip?: string },
-): Promise<void> {
+  meta?: { userAgent?: string; ip?: string; secure?: boolean },
+): Promise<CookieSessao> {
   const token = gerarToken();
   const tokenHash = hashToken(token);
   const expiraEm = new Date(Date.now() + DURACAO_DIAS * 24 * 60 * 60 * 1000);
@@ -32,14 +49,26 @@ export async function criarSessao(
     [usuarioId, tokenHash, expiraEm, meta?.userAgent ?? null, meta?.ip ?? null],
   );
 
+  const secure = meta?.secure ?? process.env.NODE_ENV === "production";
+  return {
+    nome: COOKIE_SESSAO,
+    valor: token,
+    expiraEm,
+    opcoes: { httpOnly: true, secure, sameSite: "lax", path: "/" },
+  };
+}
+
+/**
+ * Cria uma sessão e seta o cookie via cookies() (para uso em contextos que
+ * suportam escrita de cookie, como route handlers/páginas com resposta).
+ */
+export async function criarSessao(
+  usuarioId: string,
+  meta?: { userAgent?: string; ip?: string; secure?: boolean },
+): Promise<void> {
+  const c = await novaSessao(usuarioId, meta);
   const jar = await cookies();
-  jar.set(COOKIE, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    expires: expiraEm,
-  });
+  jar.set(c.nome, c.valor, { ...c.opcoes, expires: c.expiraEm });
 }
 
 interface SessaoRow {
@@ -57,7 +86,7 @@ export async function getSessaoAtual(): Promise<Sessao | null> {
   await garantirBanco();
 
   const jar = await cookies();
-  const token = jar.get(COOKIE)?.value;
+  const token = jar.get(COOKIE_SESSAO)?.value;
   if (!token) return null;
 
   const tokenHash = hashToken(token);
@@ -97,10 +126,10 @@ export async function getSessaoAtual(): Promise<Sessao | null> {
 /** Encerra a sessão atual (remove do banco e apaga o cookie). */
 export async function destruirSessao(): Promise<void> {
   const jar = await cookies();
-  const token = jar.get(COOKIE)?.value;
+  const token = jar.get(COOKIE_SESSAO)?.value;
   if (token) {
     await query("DELETE FROM sessao WHERE token_hash = $1", [hashToken(token)]);
-    jar.delete(COOKIE);
+    jar.delete(COOKIE_SESSAO);
   }
 }
 

@@ -1,29 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
 import { getSessaoAtual } from "@/auth/sessao";
-import { autenticar } from "@/auth/login";
 
 export const dynamic = "force-dynamic";
-
-async function loginAction(formData: FormData) {
-  "use server";
-  const email = String(formData.get("email") ?? "").trim();
-  const senha = String(formData.get("senha") ?? "");
-
-  const hdrs = await headers();
-  const resultado = await autenticar(email, senha, {
-    userAgent: hdrs.get("user-agent") ?? undefined,
-    ip: hdrs.get("x-forwarded-for") ?? undefined,
-  });
-
-  if (resultado.ok) {
-    redirect("/admin");
-  }
-
-  const params = new URLSearchParams({ erro: resultado.motivo });
-  redirect(`/login?${params.toString()}`);
-}
 
 const MENSAGENS: Record<string, string> = {
   credenciais: "E-mail ou senha inválidos.",
@@ -49,7 +28,7 @@ export default async function LoginPage({
       style={{ maxWidth: 420, marginTop: "6vh" }}
     >
       <h1>Segundo Cérebro</h1>
-      <form className="card stack" action={loginAction}>
+      <form className="card stack" action="/api/auth/login" method="post">
         <h2 style={{ marginBottom: 0 }}>Entrar</h2>
         {mensagem && <p className="error">{mensagem}</p>}
         <div className="field">

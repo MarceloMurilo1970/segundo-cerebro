@@ -31,3 +31,7 @@ npm-debug.log*
 # dados de trabalho locais
 /tmp
 /.integridade
+scripts/token-prod.mjs
+scripts/diag-prod.mjs
+scripts/sessao-prod.mjs
+scripts/user-teste-prod.mjs

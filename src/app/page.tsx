@@ -25,9 +25,11 @@ export default async function HomePage() {
               <Link className="btn" href="/admin">
                 Ir para a Administração
               </Link>
-              <Link className="btn secondary" href="/logout">
-                Sair
-              </Link>
+              <form action="/logout" method="post">
+                <button className="btn secondary" type="submit">
+                  Sair
+                </button>
+              </form>
             </div>
           </>
         ) : (

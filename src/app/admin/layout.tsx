@@ -69,7 +69,23 @@ export default async function AdminLayout({
           <div className="muted" style={{ marginBottom: "0.5rem" }}>
             {sessao.usuario.email}
           </div>
-          <Link href="/logout">Sair</Link>
+          {/* Logout por POST: nunca é prefetchado (um GET prefetchado
+              destruiria a sessão logo após o login). */}
+          <form action="/logout" method="post">
+            <button
+              type="submit"
+              style={{
+                background: "none",
+                border: "none",
+                color: "var(--accent)",
+                cursor: "pointer",
+                padding: 0,
+                font: "inherit",
+              }}
+            >
+              Sair
+            </button>
+          </form>
         </div>
       </aside>
       <main style={{ flex: 1, overflow: "auto" }}>

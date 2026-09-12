@@ -35,3 +35,5 @@ scripts/token-prod.mjs
 scripts/diag-prod.mjs
 scripts/sessao-prod.mjs
 scripts/user-teste-prod.mjs
+scripts/browser-login.mjs
+scripts/sess-count.mjs

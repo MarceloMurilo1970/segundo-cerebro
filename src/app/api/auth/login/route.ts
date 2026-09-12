@@ -28,8 +28,9 @@ export async function POST(request: Request) {
     );
   }
 
-  const secure =
-    base.startsWith("https://") || process.env.NODE_ENV === "production";
+  // secure só quando a origem externa é HTTPS. Em localhost (HTTP) o cookie
+  // secure seria descartado pelo navegador.
+  const secure = base.startsWith("https://");
 
   const cookie = await novaSessao(resultado.usuarioId, {
     userAgent: request.headers.get("user-agent") ?? undefined,

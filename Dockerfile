@@ -13,9 +13,19 @@ FROM node:22-alpine AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-# Build de produção do Next (gera .next/standalone e .next/static).
+# SHA do commit para exibir no rodapé. O Dokploy pode passar --build-arg
+# COMMIT_SHA=$(git rev-parse HEAD); se ausente, tenta ler de .git; senão "dev".
+ARG COMMIT_SHA=""
+RUN if [ -n "$COMMIT_SHA" ]; then echo "$COMMIT_SHA" > .commit_sha; \
+    elif [ -f .git/HEAD ]; then \
+      REF=$(cut -d' ' -f2 .git/HEAD 2>/dev/null); \
+      if [ -n "$REF" ] && [ -f ".git/$REF" ]; then cat ".git/$REF" > .commit_sha; \
+      else cat .git/HEAD > .commit_sha; fi; \
+    else echo "dev" > .commit_sha; fi
+ENV NEXT_PUBLIC_COMMIT_SHA_FILE=/app/.commit_sha
+# Injeta o SHA como variável pública do Next no build.
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN npm run build
+RUN NEXT_PUBLIC_COMMIT_SHA="$(cat .commit_sha)" npm run build
 
 # ── Etapa 3: runner (imagem final enxuta) ────────────────────────────────────
 FROM node:22-alpine AS runner

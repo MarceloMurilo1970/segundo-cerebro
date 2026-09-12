@@ -1,0 +1,33 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# next.js
+/.next/
+/out/
+next-env.d.ts
+
+# production
+/build
+
+# env / segredos (nunca no repo)
+.env
+.env.local
+.env*.local
+.env-dev.txt
+!.env.example
+
+# logs
+*.log
+npm-debug.log*
+
+# os
+.DS_Store
+
+# typescript
+*.tsbuildinfo
+
+# dados de trabalho locais
+/tmp
+/.integridade

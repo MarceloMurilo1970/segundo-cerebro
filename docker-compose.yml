@@ -1,0 +1,36 @@
+# docker-compose para o Dokploy.
+#
+# Recomendado no Dokploy: use o tipo "Application" (build do Dockerfile deste
+# repo, porta interna 3000, domínio + TLS configurados no painel). O Dokploy
+# gera os roteadores do Traefik automaticamente — NÃO defina labels de Traefik
+# aqui.
+#
+# Este compose existe para (a) documentar o runtime e (b) permitir usar o tipo
+# "Compose" no Dokploy, se preferir. O build da imagem ocorre no Dokploy
+# (build: . aponta para o Dockerfile do repo).
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+      # Postgres gerenciado usa cadeia autoassinada.
+      DATABASE_SSL: "true"
+      # As variáveis abaixo vêm do painel do Dokploy (Environment), a partir do
+      # .env-dev.txt. Não versione segredos aqui.
+      DATABASE_URL: ${DATABASE_URL}
+      SESSION_SECRET: ${SESSION_SECRET}
+      APP_URL: ${APP_URL}
+    expose:
+      - "3000"
+    networks:
+      - dokploy-network
+
+networks:
+  dokploy-network:
+    external: true

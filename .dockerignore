@@ -1,6 +1,6 @@
 node_modules
 .next
-.git
+# .git é mantido no contexto para o Dockerfile ler o SHA do commit (rodapé).
 .gitignore
 npm-debug.log*
 .env

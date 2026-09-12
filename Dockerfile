@@ -16,12 +16,19 @@ COPY . .
 # SHA do commit para exibir no rodapé. O Dokploy pode passar --build-arg
 # COMMIT_SHA=$(git rev-parse HEAD); se ausente, tenta ler de .git; senão "dev".
 ARG COMMIT_SHA=""
-RUN if [ -n "$COMMIT_SHA" ]; then echo "$COMMIT_SHA" > .commit_sha; \
+RUN set -e; \
+    if [ -n "$COMMIT_SHA" ]; then echo "$COMMIT_SHA" > .commit_sha; \
     elif [ -f .git/HEAD ]; then \
-      REF=$(cut -d' ' -f2 .git/HEAD 2>/dev/null); \
-      if [ -n "$REF" ] && [ -f ".git/$REF" ]; then cat ".git/$REF" > .commit_sha; \
-      else cat .git/HEAD > .commit_sha; fi; \
-    else echo "dev" > .commit_sha; fi
+      HEADREF=$(cat .git/HEAD); \
+      case "$HEADREF" in \
+        ref:*) REF=$(echo "$HEADREF" | sed 's/ref: //'); \
+          if [ -f ".git/$REF" ]; then cat ".git/$REF" > .commit_sha; \
+          elif [ -f .git/packed-refs ]; then grep " $REF$" .git/packed-refs | cut -d' ' -f1 > .commit_sha; \
+          else echo "dev" > .commit_sha; fi ;; \
+        *) echo "$HEADREF" > .commit_sha ;; \
+      esac; \
+    else echo "dev" > .commit_sha; fi; \
+    echo "commit sha para o rodape: $(cat .commit_sha)"
 ENV NEXT_PUBLIC_COMMIT_SHA_FILE=/app/.commit_sha
 # Injeta o SHA como variável pública do Next no build.
 ENV NEXT_TELEMETRY_DISABLED=1

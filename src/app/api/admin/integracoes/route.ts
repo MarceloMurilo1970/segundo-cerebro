@@ -44,6 +44,46 @@ const bodySchema = z.object({
     .optional(),
 });
 
+const patchSchema = z.object({
+  chave: z.string(),
+  valor: z.string(),
+});
+
+/**
+ * PATCH → salva UMA credencial (botão "Salvar" individual, padrão PRIME).
+ * Write-only: segredo em branco mantém o valor atual.
+ */
+export async function PATCH(request: Request) {
+  try {
+    const sessao = await exigirPermissaoApi("INTEGRACOES", "E");
+    const parsed = patchSchema.safeParse(await request.json());
+    if (!parsed.success || !chaveSet.has(parsed.data.chave)) {
+      return NextResponse.json({ erro: "Chave inválida." }, { status: 400 });
+    }
+    const { chave, valor } = parsed.data;
+
+    // Segredo em branco = manter (não sobrescreve).
+    if (CHAVES_SECRETAS.has(chave) && valor.trim() === "") {
+      return NextResponse.json({ ok: true, alterado: false, mantido: true });
+    }
+
+    await salvarCredencial(chave as ChaveCredencial, valor, sessao.usuario.id);
+    await registrarAuditoria({
+      autorId: sessao.usuario.id,
+      papel: sessao.usuario.papeis.join(","),
+      acao: "SALVAR_CREDENCIAL",
+      area: "INTEGRACOES",
+      entidade: "config_credencial",
+      entidadeId: chave,
+      // Nunca o valor de segredo — só o nome da chave.
+      valorNovo: { chave },
+    });
+    return NextResponse.json({ ok: true, alterado: true });
+  } catch (e) {
+    return respostaErro(e);
+  }
+}
+
 /**
  * POST → salva credenciais e modelos.
  * Regra write-only: segredo enviado em branco MANTÉM o valor atual (não apaga).
